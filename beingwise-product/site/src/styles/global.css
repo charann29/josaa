@@ -54,6 +54,8 @@ svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;st
 .site-head .in{display:flex;align-items:center;gap:28px;height:64px}
 .brand{font-family:'Geist',sans-serif;font-weight:700;font-size:1.3rem;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;margin-right:auto}
 .brand .ic{width:22px;height:22px;color:var(--ink);stroke-width:2}
+.brand-mark{width:24px;height:24px;flex:none}
+.foot-brand .brand .brand-mark{width:26px;height:26px}
 
 /* nav: hidden until desktop, shown as a row >=900px */
 .head-nav{display:none;gap:26px;align-items:center;font-size:.9rem;font-weight:500}

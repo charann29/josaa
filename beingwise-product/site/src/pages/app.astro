@@ -1,0 +1,814 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE, PRICES } from '../consts';
+
+const appLd = {
+  '@context': 'https://schema.org', '@type': 'WebApplication',
+  name: 'beingWise TS EAMCET Web-Options Copilot',
+  url: new URL('/app', SITE.url).href,
+  applicationCategory: 'EducationApplication', operatingSystem: 'Web', inLanguage: 'en-IN',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+  description:
+    'Check what your TS/AP EAMCET rank can reach, then the Copilot builds the exact ordered web-options list to freeze on real 2025 closing ranks — drag to reorder, Saarthi flags every mistake.',
+};
+---
+<BaseLayout
+  title={`TS & AP EAMCET Web-Options Copilot — build the list to freeze | ${SITE.name}`}
+  description="Enter your TS or AP EAMCET rank and category. The Copilot builds the exact ordered list to freeze on real 2025 closing ranks — drag to reorder, and Saarthi flags every web-options mistake before you lock."
+  keywords="ts eamcet web options, ap eapcet web options, eamcet choice filling order, decision copilot, 2025 closing rank">
+  <Fragment slot="head">
+    <link rel="preload" as="fetch" href="/data/ts-client.json" crossorigin />
+    <script src="https://checkout.razorpay.com/v1/checkout.js" is:inline></script>
+    <script type="application/ld+json" set:html={JSON.stringify(appLd)} />
+  </Fragment>
+
+  <div class="bwapp app predicting" id="bw-app">
+    <!-- STEP 1 — free predictor -->
+    <div class="predictor" id="predictor">
+      <div class="card">
+        <div class="form">
+          <h1>Check what your rank can reach — free</h1>
+          <div class="sub">Enter your EAMCET rank and category. We'll show how many colleges are Safe, Moderate or a Dream for you — no login, nothing submitted.</div>
+          <div class="q"><label>Your EAMCET rank</label><input id="pr-rank" type="number" inputmode="numeric" min="1" placeholder="e.g. 18500" value="18500"></div>
+          <div class="q row2">
+            <div style="flex:1;min-width:150px"><label>Category</label><select id="pr-caste"></select></div>
+            <div style="min-width:130px"><label>Exam</label><div class="seg" id="pr-state"><button class="on" data-v="TS">TS</button><button data-v="AP">AP</button></div></div>
+          </div>
+          <div class="q"><label>Where do you want to study?</label>
+            <div class="chips" id="pr-region">
+              <span class="chip on" data-v="hyd">Hyderabad region</span>
+              <span class="chip" data-v="all">All Telangana</span>
+            </div></div>
+          <button class="go" id="pr-go">Check my rank →</button>
+          <div class="trust">Free · no login · nothing is submitted · we never sell your number</div>
+        </div>
+        <div class="results">
+          <h1>Here's what your rank can reach</h1>
+          <div class="sub" id="pr-headline"></div>
+          <div class="pstat">
+            <div class="tile safe"><span class="n" id="pr-n-safe">0</span><span class="l">Safe</span></div>
+            <div class="tile mod"><span class="n" id="pr-n-mod">0</span><span class="l">Moderate</span></div>
+            <div class="tile dream"><span class="n" id="pr-n-dream">0</span><span class="l">Dream</span></div>
+          </div>
+          <div class="pteaser" id="pr-teaser"></div>
+          <div class="phonest">Safe / Moderate / Dream are chances, not promises — cutoffs move about &pm;20% each year. The free check shows you the shape. The exact order you should freeze is what we build next.</div>
+          <button class="go" id="pr-build">Build my ordered list →</button>
+          <button class="ghost" id="pr-edit">← Change rank or category</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2 — slim onboarding (carries rank/category/region; asks only the 2 new things) -->
+    <div class="onb" id="onb">
+      <div class="card">
+        <h1>Two quick things, then your list</h1>
+        <div class="sub">Saarthi orders every option for you — best on top, safe at the bottom. We've carried your rank and category over.</div>
+        <div class="carry" id="onb-summary"></div>
+        <div class="q row2" style="align-items:flex-end">
+          <div style="min-width:150px"><label>You are</label><div class="seg" id="onb-gender"><button class="on" data-v="Boys">Boys</button><button data-v="Girls">Girls</button></div></div>
+          <div style="flex:1;min-width:220px"><label>Leaning toward</label>
+            <div class="chips" id="onb-lean">
+              <span class="chip on" data-v="balance">Balance both</span>
+              <span class="chip" data-v="branch">Computer Science / IT</span>
+              <span class="chip" data-v="college">A better college</span>
+            </div></div>
+        </div>
+        <button class="go" id="onb-go">Build my list →</button>
+        <div class="trust">Free to explore · nothing is submitted · we never sell your number</div>
+      </div>
+    </div>
+
+    <!-- candidate strip -->
+    <div class="cand">
+      <span class="fld"><b>Rank:</b> <input id="rank" type="number" value="18500"></span>
+      <span class="fld"><b>Category:</b> <select id="caste"></select></span>
+      <span class="fld"><b></b><span class="seg" id="gender" style="min-width:120px"><button class="on" data-v="Boys">Boys</button><button data-v="Girls">Girls</button></span></span>
+      <button class="go" id="goCand">Update list →</button>
+      <span class="sp" style="flex:1"></span><span style="color:var(--text-secondary)">from your earlier answers · edit anytime</span>
+    </div>
+
+    <!-- refine -->
+    <div class="refine">
+      <div class="h">Narrow the list <span class="tg">we've ranked all <span id="totalcount">1,038</span> for you</span>
+        <span class="sp" style="flex:1"></span>
+        <span class="undo-grp">
+          <button id="ubtn" title="Undo last step" disabled>Undo</button>
+          <button id="rbtn" title="Redo" disabled>Redo</button>
+          <button id="resetbtn" class="reset" title="Undo everything — back to start" disabled>Reset all</button>
+        </span></div>
+      <div class="grid">
+        <div class="fl"><label>What matters more</label>
+          <div class="seg" id="seg"><button class="on" data-v="balance">Balance</button><button data-v="college">College</button><button data-v="branch">Branch</button></div></div>
+        <div class="fl"><label>Branches</label><div class="dd" data-pop="br"><span id="br-l">All branches</span></div><div class="pop" id="pop-br"></div></div>
+        <div class="fl"><label>District</label><div class="dd" data-pop="ds"><span id="ds-l">Anywhere</span></div><div class="pop" id="pop-ds"></div></div>
+        <div class="fl"><label>College type</label><select id="typ"><option value="all">All</option><option>Govt</option><option>Private</option><option>Self-fin</option></select></div>
+        <div class="fl"><label>Fee / year</label><select id="fee"><option value="0">No limit</option><option value="50000">≤ ₹50,000</option><option value="100000">≤ ₹1,00,000</option><option value="150000">≤ ₹1,50,000</option></select></div>
+      </div>
+      <div class="grid" style="grid-template-columns:auto auto 1fr;padding-top:0">
+        <div class="tog" data-tog="coed">Women's colleges only</div>
+        <div class="tog" data-tog="min">Minority colleges</div>
+      </div>
+    </div>
+
+    <!-- planner -->
+    <div class="box">
+      <div class="left">
+        <div class="legend-strip">
+          <span class="lg"><span class="sw" style="background:var(--zone-safe)"></span> Safe — you'll get this</span>
+          <span class="lg"><span class="sw" style="background:var(--zone-moderate)"></span> Moderate — could go either way</span>
+          <span class="lg"><span class="sw" style="background:var(--zone-dream)"></span> Dream — very hard, free to keep on top</span>
+          <span class="sp" style="flex:1"></span>
+          <span class="lg">Safe options: <span class="seg seg-sm" id="cap"><button data-v="50">50</button><button class="on" data-v="150">150</button><button data-v="99999">All</button></span></span>
+        </div>
+        <div class="window">
+          <div class="cols"><span></span><span>#</span><span>College</span><span>Branch</span><span>Code</span><span style="text-align:right" title="Deepest rank admitted in 2025 for your category — a guide, not a guarantee; cutoffs move ~±20%.">2025 close</span><span></span></div>
+          <div class="track" id="track"></div>
+        </div>
+        <div class="lfoot" id="foot"></div>
+      </div>
+      <div class="right" id="rail">
+        <div class="rhead"><span class="dot">S</span><span><span class="rname">Saarthi</span><span class="rstatus">● your web-options guide</span></span></div>
+        <div class="chat">
+          <div class="msgs" id="msgs"></div>
+          <div class="quick" id="quick"><button>Am I safe?</button><button>Why this order?</button><button>What's a "dream"?</button></div>
+          <form class="chatform" id="cf"><input id="ci" placeholder="Ask Saarthi anything…"><button aria-label="Send">↑</button></form>
+        </div>
+      </div>
+    </div>
+
+    <!-- mobile Saarthi peek -->
+    <button class="saarthi-peek" id="saarthiPeek" type="button"><span class="sp-av">S</span><span class="sp-t">Saarthi</span><span class="sp-n" id="saarthiBadge">0</span></button>
+
+    <!-- unlock funnel modal (replaces the stub paywall) -->
+    <div class="modal" id="paywall">
+      <div class="sheet"><button class="sheet-x" id="pwX" type="button" aria-label="Close">×</button><div id="pwBody"></div></div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" is:inline></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" is:inline></script>
+
+  <style is:global>
+  /* ===== portal design tokens, scoped to the app wrapper, aligned to the site (teal #0f766e / Geist) ===== */
+  .bwapp{
+    --gray-0:#FFFFFF;--gray-50:#F7F9FC;--gray-100:#EEF2F8;--gray-200:#D7DEE9;--gray-500:#6B7889;
+    --font-sans:'Geist',system-ui,sans-serif;
+    --fs-display:17px;--fs-heading:15px;--fs-body:13.5px;--fs-body-sm:12.5px;--fs-meta:11.5px;--fs-label:10px;--fs-micro:9.5px;
+    --fw-medium:600;--fw-bold:700;--fw-black:800;--fw-heavy:900;--lh-tight:1.3;--lh-snug:1.4;--lh-base:1.45;
+    --sp-1:4px;--sp-1h:6px;--sp-2:8px;--sp-2h:10px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;
+    --r-sm:5px;--r-md:8px;--r-lg:10px;--r-xl:12px;--r-2xl:16px;--r-pill:999px;
+    --shadow-sm:0 1px 2px rgba(20,30,50,.05);--shadow-md:0 4px 16px rgba(20,30,50,.06);--shadow-lg:0 12px 28px rgba(20,30,50,.18);--shadow-inset:inset 0 1px 3px rgba(20,30,50,.04);
+    --chev-down:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238A8780' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    --bg:#F8F6F2;--surface:#FFFFFF;--surface-2:#FCFBF8;--surface-3:#F4F1EB;--surface-soft:#FBFAF7;
+    --border:#EAE6DF;--border-strong:#E0DBD2;--border-input:#D8D2C6;
+    --text:#17161A;--text-secondary:#3C4458;--text-muted:#8A8780;--text-subtle:#B3ADA0;--text-onbrand:#FFFFFF;
+    --brand:#0f766e;--brand-bar:#E7F0EE;--accent:#0f766e;--accent-tint:#dcefea;
+    --zone-safe:#1F9D57;--zone-safe-bg:#E4F0E8;--zone-moderate:#C8920A;--zone-moderate-bg:#FBEED3;--zone-dream:#E5533C;--zone-dream-bg:#F8E6E0;
+    --success:#1F9D57;--warning:#C8920A;--warning-ink:#8A6608;--warning-bg:#FBEED3;--warning-border:#ECD8A0;
+    --danger:#E5533C;--danger-bg:#F8E6E0;--danger-border:#F0C4B8;
+    --reachline:#9CC3BF;--reachline-bg:#EFF6F4;--reachline-ink:#0B4642;
+    --badge-govt-bg:#E4F0E8;--badge-govt-ink:#1C7A52;--badge-priv-bg:#F4F1EB;--badge-priv-ink:#8A8780;
+    color:var(--text);font:var(--fw-medium) var(--fs-body)/var(--lh-base) var(--font-sans);
+  }
+  .bwapp *{box-sizing:border-box}
+
+  /* ===== layout (fits inside BaseLayout chrome, not 100vh) ===== */
+  .app{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;padding-bottom:var(--sp-4)}
+  .gov{display:none}
+
+  /* candidate strip */
+  .cand{background:var(--surface-3);border:1px solid var(--border);border-radius:var(--r-lg);display:flex;align-items:center;gap:var(--sp-4);margin:var(--sp-3) var(--sp-4) 0;padding:var(--sp-2h) var(--sp-3);flex-wrap:wrap;font:var(--fw-medium) var(--fs-body-sm)/1.4 var(--font-sans)}
+  .cand b{color:var(--brand)}
+  .cand .fld{display:flex;align-items:center;gap:var(--sp-1)}
+  .cand input,.cand select{border:1px solid var(--border-input);border-radius:var(--r-sm);padding:var(--sp-1) var(--sp-1h);font:var(--fw-bold) var(--fs-body-sm)/1 var(--font-sans);color:var(--brand);background:var(--surface)}
+  .cand input{width:76px}
+  .cand select{-webkit-appearance:none;appearance:none;background-image:var(--chev-down);background-repeat:no-repeat;background-position:right var(--sp-2) center;padding-right:var(--sp-5)}
+  .cand .go{border:0;background:var(--accent);color:var(--text-onbrand);border-radius:var(--r-md);padding:var(--sp-1h) var(--sp-3);cursor:pointer;font:var(--fw-black) var(--fs-body-sm)/1 var(--font-sans)}
+  .cand .go:hover{filter:brightness(1.06)}
+
+  /* the planner rectangle */
+  .box{display:grid;grid-template-columns:72% 28%;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r-xl);margin:var(--sp-2h) var(--sp-4) var(--sp-3);overflow:hidden;box-shadow:var(--shadow-md);height:min(660px,74dvh)}
+  .left{border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0;padding:var(--sp-2h);gap:var(--sp-2)}
+  .right{display:flex;flex-direction:column;min-height:0;background:var(--brand-bar);border-left:2px solid var(--accent)}
+
+  /* refine */
+  .refine{margin:var(--sp-2) var(--sp-4) 0;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface-3)}
+  .refine .h{border-bottom:1px solid var(--border);padding:var(--sp-2) var(--sp-3);display:flex;gap:var(--sp-2);align-items:center;color:var(--text-secondary);font:var(--fw-black) var(--fs-body-sm)/1.4 var(--font-sans)}
+  .refine .h .tg{font:var(--fw-bold) var(--fs-label)/1.4 var(--font-sans);color:var(--text-onbrand);background:var(--accent);border-radius:var(--r-sm);padding:1px var(--sp-1h)}
+  .grid{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr 1fr;gap:var(--sp-2h);padding:var(--sp-2h) var(--sp-3)}
+  .fl{display:flex;flex-direction:column;gap:3px;position:relative}
+  .fl label{color:var(--text-muted);font:var(--fw-black) var(--fs-label)/1.4 var(--font-sans);letter-spacing:.04em;text-transform:uppercase}
+  .fl select,.dd{-webkit-appearance:none;appearance:none;border:1px solid var(--border-input);border-radius:var(--r-md);padding:var(--sp-1h) var(--sp-5) var(--sp-1h) var(--sp-2h);background:var(--surface) var(--chev-down) no-repeat right var(--sp-2h) center;cursor:pointer;min-height:33px;display:flex;align-items:center;color:var(--brand);font:var(--fw-medium) var(--fs-body-sm)/1.4 var(--font-sans)}
+
+  /* segmented control */
+  .seg{display:flex;border:1px solid var(--border-input);border-radius:var(--r-md);overflow:hidden}
+  .seg button{flex:1;border:0;background:var(--surface);padding:var(--sp-1h) var(--sp-1);cursor:pointer;color:var(--text-muted);font:var(--fw-bold) var(--fs-meta)/1.3 var(--font-sans)}
+  .seg button.on{background:var(--accent);color:var(--text-onbrand)}
+  .seg.seg-sm button{padding:3px var(--sp-1h);font:var(--fw-bold) var(--fs-micro)/1.3 var(--font-sans)}
+
+  /* multi-select popover */
+  .pop{position:absolute;top:58px;left:0;right:0;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);padding:var(--sp-2h);z-index:40;display:none;max-height:280px;overflow:auto}
+  .pop.open{display:block}
+  .pop.wide{width:min(640px,82vw);left:0;right:auto}
+  .ck{display:flex;align-items:center;gap:var(--sp-1h);padding:var(--sp-1) var(--sp-1h);border-radius:var(--r-md);cursor:pointer;font:var(--fw-medium) var(--fs-body-sm)/1.4 var(--font-sans)}
+  .ck:hover{background:var(--surface-3)}
+  .ck .cd{color:var(--text-subtle);font-weight:var(--fw-bold);margin-left:4px;font-size:var(--fs-micro)}
+  .ckgrid{display:grid;gap:2px}
+  .popbar{display:flex;justify-content:space-between;padding-top:var(--sp-1h);position:sticky;bottom:0;background:var(--surface)}
+  .popbar button{border:0;border-radius:var(--r-md);padding:var(--sp-1) var(--sp-2h);cursor:pointer;font:var(--fw-bold) var(--fs-meta)/1 var(--font-sans)}
+  .popbar .a{background:var(--surface-3);color:var(--text-secondary)}
+  .popbar .d{background:var(--accent);color:var(--text-onbrand)}
+
+  /* toggles */
+  .tog{display:flex;align-items:center;gap:6px;border:1px solid var(--border-input);border-radius:var(--r-pill);padding:6px 12px;cursor:pointer;background:var(--surface);color:var(--text-secondary);font:var(--fw-bold) var(--fs-meta)/1 var(--font-sans)}
+  .tog.on{background:var(--accent);color:var(--text-onbrand);border-color:var(--accent)}
+
+  /* undo group */
+  .undo-grp{display:flex;gap:4px}
+  .undo-grp button{border:1px solid var(--border-input);background:var(--surface);color:var(--brand);border-radius:var(--r-md);padding:4px 9px;cursor:pointer;font:var(--fw-bold) var(--fs-meta)/1 var(--font-sans)}
+  .undo-grp button:hover:not(:disabled){background:var(--accent-tint)}
+  .undo-grp button:disabled{opacity:.38;cursor:default}
+  .undo-grp .reset{color:var(--danger)}
+
+  /* legend strip */
+  .legend-strip{display:flex;gap:var(--sp-3);align-items:center;flex-wrap:wrap;padding:var(--sp-1h) var(--sp-2h);border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-2)}
+  .legend-strip .lg{display:flex;align-items:center;gap:6px;font:var(--fw-bold) var(--fs-meta)/1 var(--font-sans);color:var(--text-secondary)}
+  .legend-strip .sw{width:12px;height:12px;border-radius:3px}
+
+  /* list window */
+  .window{flex:1;min-height:0;border:1px solid var(--border-strong);border-radius:var(--r-md);overflow:hidden;display:flex;flex-direction:column;background:var(--surface);box-shadow:var(--shadow-inset)}
+  .cols{display:grid;grid-template-columns:22px 24px 1fr 126px 50px 74px 22px;gap:var(--sp-2);padding:var(--sp-1h) var(--sp-3);border-bottom:1px solid var(--border);background:var(--surface-2);color:var(--text-muted);font:var(--fw-black) var(--fs-label)/1.4 var(--font-sans);letter-spacing:.03em}
+  .cols span:last-child,.cols span[title]{cursor:help}
+  .track{overflow-y:auto;flex:1}
+  .lfoot{position:relative;border:1px solid var(--border-strong);border-radius:var(--r-md);padding:var(--sp-1h) var(--sp-3);display:flex;align-items:center;gap:var(--sp-3);background:var(--surface-2);font:var(--fw-medium) var(--fs-meta)/1.4 var(--font-sans)}
+  .lfoot .ok{color:var(--success);font-weight:var(--fw-black)}
+  .lfoot .mut{color:var(--text-muted)}
+  .lfoot .freeze{margin-left:auto;border:0;background:var(--success);color:var(--text-onbrand);border-radius:var(--r-md);padding:var(--sp-1h) var(--sp-3);cursor:pointer;font:var(--fw-black) var(--fs-body-sm)/1 var(--font-sans)}
+
+  /* option rows */
+  .row{display:grid;grid-template-columns:22px 24px 1fr 126px 50px 74px 22px;gap:var(--sp-2);align-items:center;padding:var(--sp-1) var(--sp-3);border-bottom:1px solid var(--surface-3);border-left:4px solid;cursor:grab;font:var(--fw-medium) var(--fs-body-sm)/1.4 var(--font-sans);touch-action:pan-y}
+  .row:hover{filter:brightness(.985)}
+  .grip{color:var(--text-subtle);cursor:grab;display:grid;place-items:center;user-select:none;touch-action:none}
+  .row.dragging,.row.placeholder{opacity:.35}
+  .row.over{box-shadow:inset 0 2px 0 0 var(--accent)}
+  .row.over-bottom{box-shadow:inset 0 -2px 0 0 var(--accent)}
+  .row.just-moved{position:relative;z-index:2;outline:2px solid var(--accent);outline-offset:-2px;animation:halo 1.7s ease-out}
+  @keyframes halo{0%{box-shadow:0 0 0 3px var(--accent-tint),0 0 16px 3px var(--accent)}100%{box-shadow:none;outline-color:transparent}}
+  .z-safe{border-left-color:var(--zone-safe);background:var(--zone-safe-bg)}
+  .z-mod{border-left-color:var(--zone-moderate);background:var(--zone-moderate-bg)}
+  .z-dream{border-left-color:var(--zone-dream);background:var(--zone-dream-bg)}
+  .z-na{border-left-color:var(--border-strong);background:var(--surface-2)}
+  .cname{font:var(--fw-bold) var(--fs-meta)/1.3 var(--font-sans);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center}
+  .cbr{color:var(--text-secondary);font:var(--fw-bold) var(--fs-body-sm)/1.3 var(--font-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ccode{color:var(--text-subtle);font:var(--fw-bold) var(--fs-micro)/1 var(--font-sans);letter-spacing:.02em}
+  .clast{text-align:right;color:var(--text-secondary);font-variant-numeric:tabular-nums;font:var(--fw-bold) var(--fs-body-sm)/1 var(--font-sans)}
+  .clast .nd{color:var(--text-subtle);font-weight:var(--fw-medium)}
+  .cflags{display:inline-flex;gap:4px;margin-left:6px}
+  .flag{font:var(--fw-black) 8.5px/1.5 var(--font-sans);border-radius:var(--r-sm);padding:0 5px}
+  .flag.govt{background:var(--badge-govt-bg);color:var(--badge-govt-ink)}
+  .flag.min{background:var(--warning-bg);color:var(--warning-ink);border:1px solid var(--warning-border)}
+  .flag.girls{background:var(--surface-3);color:var(--text-secondary)}
+  .pos{color:var(--text-subtle);font:var(--fw-bold) var(--fs-meta)/1 var(--font-sans)}
+  .rm{cursor:pointer;color:var(--text-subtle);text-align:center;font:var(--fw-bold) var(--fs-body)/1 var(--font-sans);user-select:none}
+  .rm:hover{color:var(--danger)}
+
+  /* drag clone + placeholder */
+  .track.dragging-active,.track.dragging-active .row{cursor:grabbing}
+  .row.placeholder{background:var(--accent-tint)!important;outline:2px dashed var(--accent);outline-offset:-2px;border-left-color:transparent}
+  .row.placeholder>*{opacity:.25}
+  .drag-clone{position:fixed;z-index:999;pointer-events:none;box-shadow:var(--shadow-lg);border:1px solid var(--border-strong);border-radius:var(--r-md);transform:scale(1.02);background:var(--surface);display:grid;grid-template-columns:22px 24px 1fr 126px 50px 74px 22px;gap:var(--sp-2);align-items:center;padding:var(--sp-1) var(--sp-3);border-left:4px solid}
+
+  /* showmore / lock */
+  .showmore{padding:var(--sp-2) var(--sp-3);text-align:center;cursor:pointer;color:var(--accent);background:var(--surface-2);border-top:1px dashed var(--border);font:var(--fw-black) var(--fs-body-sm)/1.4 var(--font-sans)}
+  .lockband{display:flex;align-items:center;justify-content:center;gap:var(--sp-2);padding:var(--sp-3);background:var(--accent-tint);border-top:1px solid var(--border);border-bottom:1px solid var(--border);color:var(--brand);font:var(--fw-black) var(--fs-body-sm)/1.4 var(--font-sans);cursor:pointer;text-align:center}
+  .lockband .up{background:var(--accent);color:var(--text-onbrand);border-radius:var(--r-pill);padding:var(--sp-1) var(--sp-2h);font:var(--fw-black) var(--fs-meta)/1 var(--font-sans)}
+  .row.locked{filter:blur(3px);opacity:.5;pointer-events:none;user-select:none}
+  .lockmore{text-align:center;padding:var(--sp-2h);color:var(--text-muted);font:var(--fw-bold) var(--fs-meta)/1.4 var(--font-sans)}
+
+  /* removed tray */
+  .rmchip{cursor:pointer;color:var(--text-secondary);font-weight:var(--fw-black)}
+  .removed-tray{position:absolute;bottom:42px;right:var(--sp-3);width:300px;max-height:240px;overflow:auto;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);padding:var(--sp-2);z-index:50;display:none}
+  .removed-tray.open{display:block}
+  .removed-tray .ri{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);padding:var(--sp-1) var(--sp-1h);border-radius:var(--r-sm);font:var(--fw-medium) var(--fs-body-sm)/1.3 var(--font-sans)}
+  .removed-tray .ri button{border:0;background:var(--accent);color:var(--text-onbrand);border-radius:var(--r-sm);padding:3px 9px;cursor:pointer;font:var(--fw-bold) var(--fs-meta)/1 var(--font-sans)}
+  .undo{color:var(--accent);cursor:pointer;text-decoration:underline;font-weight:var(--fw-bold)}
+
+  /* Saarthi chat */
+  .rhead{padding:var(--sp-2h) var(--sp-3);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:var(--sp-2);color:var(--text)}
+  .dot{width:25px;height:25px;border-radius:var(--r-pill);background:var(--accent);color:var(--text-onbrand);display:grid;place-items:center;font:var(--fw-black) var(--fs-body-sm)/1 var(--font-sans)}
+  .rhead .rname{display:block;font:var(--fw-black) var(--fs-body)/1.15 var(--font-sans);color:var(--text)}
+  .rhead .rstatus{display:block;font:var(--fw-bold) var(--fs-micro)/1.2 var(--font-sans);color:var(--success)}
+  .chat{flex:1;min-height:0;display:flex;flex-direction:column}
+  .msgs{flex:1;overflow-y:auto;padding:var(--sp-3);display:flex;flex-direction:column;gap:var(--sp-2)}
+  .msg{max-width:92%;padding:var(--sp-2) var(--sp-2h);border-radius:var(--r-lg);font:var(--fw-medium) var(--fs-body-sm)/1.45 var(--font-sans);animation:pop .18s ease}
+  @keyframes pop{from{transform:translateY(4px);opacity:0}to{transform:none;opacity:1}}
+  .msg.bot{align-self:flex-start;background:var(--surface-3);border-top-left-radius:3px;color:var(--text)}
+  .msg.bot.warn{background:var(--danger-bg);border:1px solid var(--danger-border)}
+  .msg.bot.good{background:var(--zone-safe-bg);border:1px solid var(--border)}
+  .msg.user{align-self:flex-end;background:var(--accent);color:var(--text-onbrand);border-top-right-radius:3px}
+  .chatform{display:flex;gap:6px;padding:var(--sp-2h);border-top:1px solid var(--border);background:var(--surface)}
+  .chatform input{flex:1;border:1px solid var(--border-input);border-radius:var(--r-pill);padding:var(--sp-2) var(--sp-3);background:var(--surface);color:var(--text);font:var(--fw-medium) var(--fs-body-sm)/1 var(--font-sans)}
+  .chatform button{border:0;background:var(--accent);color:var(--text-onbrand);border-radius:var(--r-pill);width:36px;cursor:pointer;font:var(--fw-black) var(--fs-body)/1 var(--font-sans)}
+  .typing{display:inline-flex;gap:4px;align-items:center;padding:var(--sp-2) var(--sp-2h)}
+  .typing span{width:6px;height:6px;border-radius:50%;background:var(--text-subtle);animation:blink 1s infinite}
+  .typing span:nth-child(2){animation-delay:.18s}.typing span:nth-child(3){animation-delay:.36s}
+  @keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+  .quick{display:flex;gap:6px;flex-wrap:wrap;padding:var(--sp-2) var(--sp-2h) 0}
+  .quick button{border:1px solid var(--border-input);background:var(--surface);color:var(--accent);border-radius:var(--r-pill);padding:5px 11px;cursor:pointer;font:var(--fw-bold) var(--fs-meta)/1 var(--font-sans)}
+
+  /* predictor + onboarding cards (compact) */
+  .predictor,.onb{display:none;overflow:auto;justify-content:center;align-items:flex-start;padding:var(--sp-5) var(--sp-4)}
+  .app.predicting .predictor{display:flex}
+  .app.onboarding .onb{display:flex}
+  .app.predicting .onb,.app.predicting .cand,.app.predicting .refine,.app.predicting .box,.app.predicting .saarthi-peek,
+  .app.onboarding .cand,.app.onboarding .refine,.app.onboarding .box,.app.onboarding .saarthi-peek{display:none}
+  .predictor .card,.onb .card{width:min(560px,94vw);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-2xl);box-shadow:var(--shadow-md);padding:var(--sp-5)}
+  .predictor h1,.onb h1{font:var(--fw-black) var(--fs-display)/1.25 var(--font-sans);color:var(--text);margin:0 0 var(--sp-1)}
+  .predictor .sub,.onb .sub{color:var(--text-muted);font:var(--fw-medium) var(--fs-body-sm)/1.5 var(--font-sans);margin-bottom:var(--sp-3)}
+  .predictor .q,.onb .q{margin-bottom:var(--sp-3)}
+  .predictor .q>label,.onb .q>label{display:block;color:var(--text-secondary);font:var(--fw-black) var(--fs-label)/1.4 var(--font-sans);letter-spacing:.03em;text-transform:uppercase;margin-bottom:var(--sp-1h)}
+  .predictor .row2,.onb .row2{display:flex;gap:var(--sp-3);flex-wrap:wrap}
+  .predictor input,.predictor select,.onb input,.onb select{width:100%;border:1px solid var(--border-input);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-2h);font:var(--fw-bold) var(--fs-body)/1.2 var(--font-sans);color:var(--text);background:var(--surface)}
+  .predictor select,.onb select{-webkit-appearance:none;appearance:none;background-image:var(--chev-down);background-repeat:no-repeat;background-position:right var(--sp-2h) center}
+  .predictor .chips,.onb .chips{display:flex;gap:var(--sp-2);flex-wrap:wrap}
+  .predictor .chip,.onb .chip{border:1px solid var(--border-input);background:var(--surface);border-radius:var(--r-pill);padding:var(--sp-1h) var(--sp-3);cursor:pointer;font:var(--fw-bold) var(--fs-body-sm)/1.2 var(--font-sans);color:var(--text-secondary)}
+  .predictor .chip.on,.onb .chip.on{background:var(--accent);color:var(--text-onbrand);border-color:var(--accent)}
+  .predictor .go,.onb .go{width:100%;margin-top:var(--sp-1);border:0;background:var(--accent);color:var(--text-onbrand);border-radius:var(--r-md);padding:var(--sp-3);cursor:pointer;font:var(--fw-black) var(--fs-body)/1 var(--font-sans)}
+  .predictor .go:hover,.onb .go:hover{filter:brightness(1.08)}
+  .predictor .trust,.onb .trust{text-align:center;color:var(--text-subtle);font:var(--fw-medium) var(--fs-meta)/1.4 var(--font-sans);margin-top:var(--sp-2h)}
+  .predictor .results{display:none}
+  .predictor.done .form{display:none}
+  .predictor.done .results{display:block}
+  .pstat{display:flex;gap:var(--sp-2h);margin-bottom:var(--sp-3)}
+  .pstat .tile{flex:1;border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--sp-2h);text-align:center;background:var(--surface-soft)}
+  .pstat .tile .n{font:var(--fw-heavy) var(--fs-display)/1 var(--font-sans);display:block}
+  .pstat .tile .l{font:var(--fw-black) var(--fs-label)/1.4 var(--font-sans);text-transform:uppercase;color:var(--text-muted);margin-top:var(--sp-1)}
+  .pstat .tile.safe .n{color:var(--zone-safe)}.pstat .tile.mod .n{color:var(--zone-moderate)}.pstat .tile.dream .n{color:var(--zone-dream)}
+  .pteaser{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface-soft);padding:var(--sp-2h) var(--sp-3);margin-bottom:var(--sp-2h)}
+  .pteaser .ti{font:var(--fw-black) var(--fs-label)/1.4 var(--font-sans);text-transform:uppercase;color:var(--text-muted);margin-bottom:var(--sp-1h)}
+  .pteaser .nm{font:var(--fw-bold) var(--fs-body-sm)/1.6 var(--font-sans);color:var(--text);display:flex;align-items:center;gap:var(--sp-1h)}
+  .pteaser .nm .sw{width:8px;height:8px;border-radius:50%;flex:none}
+  .pteaser .more{color:var(--text-subtle);font:var(--fw-medium) var(--fs-meta)/1.5 var(--font-sans);margin-top:var(--sp-1)}
+  .phonest{color:var(--text-muted);font:var(--fw-medium) var(--fs-meta)/1.5 var(--font-sans);margin-bottom:var(--sp-2h)}
+  .predictor .ghost{width:100%;margin-top:var(--sp-2);border:1px solid var(--border-input);background:transparent;color:var(--text-secondary);border-radius:var(--r-md);padding:var(--sp-2h);cursor:pointer;font:var(--fw-bold) var(--fs-body-sm)/1 var(--font-sans)}
+  /* slim onboarding summary chip */
+  .carry{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;background:var(--accent-tint);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--sp-2) var(--sp-3);margin-bottom:var(--sp-3);font:var(--fw-bold) var(--fs-body-sm)/1.4 var(--font-sans);color:var(--brand)}
+  .carry .edit{margin-left:auto;color:var(--accent);cursor:pointer;text-decoration:underline;font-weight:var(--fw-black)}
+
+  /* funnel modal */
+  .modal{position:fixed;inset:0;background:rgba(23,22,26,.45);display:none;align-items:center;justify-content:center;z-index:200;padding:var(--sp-4);backdrop-filter:blur(2px)}
+  .modal.open{display:flex}
+  .modal .sheet{position:relative;width:min(460px,94vw);max-height:90dvh;overflow-y:auto;background:var(--surface);border-radius:var(--r-2xl);box-shadow:var(--shadow-lg);padding:var(--sp-5)}
+  .sheet-x{position:absolute;top:12px;right:14px;border:0;background:none;font-size:1.4rem;line-height:1;color:var(--text-muted);cursor:pointer}
+  .sheet h2{font:var(--fw-black) var(--fs-heading)/1.3 var(--font-sans);color:var(--text);margin:0 0 var(--sp-2)}
+  .sheet p{color:var(--text-secondary);font:var(--fw-medium) var(--fs-body-sm)/1.5 var(--font-sans);margin:0 0 var(--sp-3)}
+  .sheet label{display:block;color:var(--text-muted);font:var(--fw-black) var(--fs-label)/1.4 var(--font-sans);text-transform:uppercase;margin-bottom:var(--sp-1h)}
+  .sheet .inp{width:100%;border:1px solid var(--border-input);border-radius:var(--r-md);padding:var(--sp-2h) var(--sp-3);font:var(--fw-bold) var(--fs-body)/1.2 var(--font-sans);color:var(--text);background:var(--surface)}
+  .sheet .inp.otp{text-align:center;letter-spacing:.4em}
+  .sheet .mbtn{width:100%;margin-top:var(--sp-3);border:0;background:var(--accent);color:var(--text-onbrand);border-radius:var(--r-md);padding:var(--sp-3);cursor:pointer;font:var(--fw-black) var(--fs-body)/1 var(--font-sans)}
+  .sheet .mbtn:disabled{opacity:.5;cursor:default}
+  .sheet .merr{display:none;color:var(--danger);background:var(--danger-bg);border-radius:var(--r-md);font:var(--fw-bold) var(--fs-meta)/1.4 var(--font-sans);margin-top:var(--sp-2h);padding:var(--sp-2) var(--sp-2h)}
+  .sheet .merr.show{display:block}
+  .sheet .mhint{font:var(--fw-medium) var(--fs-meta)/1.5 var(--font-sans);color:var(--text-muted);margin-top:var(--sp-2h)}
+  .sheet .mlink{background:none;border:0;color:var(--accent);font:var(--fw-bold) var(--fs-meta)/1 var(--font-sans);cursor:pointer;padding:0;margin-top:var(--sp-2h)}
+  .tier{display:flex;align-items:center;gap:var(--sp-3);border:1px solid var(--border-input);border-radius:var(--r-lg);padding:var(--sp-3);cursor:pointer;background:var(--surface);text-align:left;width:100%;margin-bottom:var(--sp-2)}
+  .tier.best{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-tint)}
+  .tier .ti{flex:1}.tier .tn{font:var(--fw-black) var(--fs-body)/1.3 var(--font-sans);color:var(--text)}.tier .td{font:var(--fw-medium) var(--fs-meta)/1.4 var(--font-sans);color:var(--text-muted);margin-top:2px}
+  .tier .tp{font:var(--fw-heavy) var(--fs-display)/1 var(--font-sans);color:var(--brand);white-space:nowrap}
+  .tier .tp s{color:var(--text-subtle);font:var(--fw-bold) var(--fs-body-sm)/1 var(--font-sans);margin-right:4px}
+  .mtrust{margin-top:var(--sp-2h);color:var(--text-subtle);font:var(--fw-medium) var(--fs-meta)/1.4 var(--font-sans);text-align:center}
+  .paid-ic{width:46px;height:46px;border-radius:50%;background:var(--zone-safe-bg);color:var(--success);display:grid;place-items:center;font:var(--fw-black) 1.4rem/1 var(--font-sans);margin:0 auto var(--sp-3)}
+
+  /* mobile Saarthi peek (hidden on desktop) */
+  .saarthi-peek{display:none}
+
+  /* ===== mobile ===== */
+  @media(max-width:860px){
+    .box{grid-template-columns:1fr;height:auto}
+    .left{padding:var(--sp-2)}
+    .window{height:58dvh}
+    .cand{gap:var(--sp-2)}
+    .grid{grid-template-columns:1fr 1fr}
+    /* Saarthi becomes a bottom sheet */
+    .right{position:fixed;left:0;right:0;bottom:0;z-index:120;max-width:560px;margin:0 auto;height:72dvh;border-radius:18px 18px 0 0;border-left:0;border-top:2px solid var(--accent);transform:translateY(102%);transition:transform .32s cubic-bezier(.22,.61,.36,1);box-shadow:var(--shadow-lg)}
+    .right.open{transform:translateY(0)}
+    .saarthi-peek{position:fixed;left:0;right:0;bottom:0;z-index:110;display:flex;align-items:center;gap:10px;width:100%;max-width:560px;margin:0 auto;border:0;border-top:1px solid var(--border);background:var(--surface);padding:12px 18px calc(12px + env(safe-area-inset-bottom));font-family:var(--font-sans);cursor:pointer;box-shadow:var(--shadow-lg)}
+    .saarthi-peek .sp-av{width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font:var(--fw-black) var(--fs-body-sm)/1 var(--font-sans)}
+    .saarthi-peek .sp-t{font:var(--fw-black) var(--fs-body)/1 var(--font-sans);color:var(--text)}
+    .saarthi-peek .sp-n{margin-left:auto;min-width:22px;height:22px;border-radius:999px;background:var(--accent);color:#fff;font:var(--fw-black) var(--fs-meta)/1 var(--font-sans);display:grid;place-items:center;padding:0 6px}
+    .app:not(.predicting):not(.onboarding) .box{margin-bottom:64px}
+  }
+  @media (prefers-reduced-motion: reduce){.bwapp *{animation:none!important;transition:none!important}}
+  </style>
+
+  <script is:inline define:vars={{ PLAN: PRICES.plan, DFY: PRICES.doneForYou }}>
+  (function(){
+  const $=id=>document.getElementById(id);
+  const fmt=n=>Math.round(n).toLocaleString('en-IN');
+  const wrap=$('bw-app');
+  const isMobile=()=>window.matchMedia('(max-width:860px)').matches;
+
+  // ---- data: build the session from the real ts-client.json (TS) / ap-client.json (AP) ----
+  const CASTES=['OC','BC-A','BC-B','BC-C','BC-D','BC-E','SC','ST','EWS'];
+  const CATCODES=['OC','BC_A','BC_B','BC_C','BC_D','BC_E','SC','ST','EWS'];
+  const COMPUTING=new Set(['CSE','CSM','CSD','CSC','CSO','CSB','CIC','CSW','CSN','CSG','CST','CME','AI','AID','AIM','CSA','INF','CSI']);
+  let S=null, DATA_CACHE={};
+  function buildSession(records){
+    const opts=records.slice().sort((a,b)=>a.o-b.o).map(r=>({
+      cc:r.c,nm:r.n,br:r.bc,brn:r.b,dist:r.dist||'',distn:r.distn||'',
+      typ:r.typ||'Private',fee:r.fee||0,mn:r.mn||0,coed:r.coed||0,nd:r.nd||0,k:r.k}));
+    opts.forEach((o,i)=>o._mi=i);
+    const dmap={}; opts.forEach(o=>{if(o.dist&&!dmap[o.dist])dmap[o.dist]=o.distn;});
+    const dists=Object.keys(dmap).map(c=>[c,dmap[c]]).sort((a,b)=>a[1].localeCompare(b[1]));
+    const branches=[...new Set(opts.map(o=>o.br))].sort();
+    return {opts,total:opts.length,castes:CASTES,catcodes:CATCODES,cats:CASTES,gens:['GEN','GIRLS'],branches,dists};
+  }
+  function loadState(st){
+    if(DATA_CACHE[st])return Promise.resolve(DATA_CACHE[st]);
+    const file=st==='AP'?'/data/ap-client.json':'/data/ts-client.json';
+    return fetch(file).then(r=>r.json()).then(d=>{DATA_CACHE[st]=d;return d;});
+  }
+  const brName=o=>o.brn||o.br;
+
+  // ---- per-student cutoff + zone (portal logic: anchor = 2025 last_rank) ----
+  function cellCut(o){
+    if(o.nd) return null;                                  // no-data tail → "— new —"
+    const ci=S.cats.indexOf(state.caste); if(ci<0||!o.k) return null;
+    const gen=state.gender==='Girls'?'GIRLS':'GEN';
+    const cell=o.k[S.catcodes[ci]+'_'+gen];
+    return cell?cell[0]:null;
+  }
+  function zoneFor(rank,lc){ if(lc==null) return 'na'; if(rank<=0.5*lc) return 'safe'; if(rank<=lc) return 'moderate'; return 'dream'; }
+  function recompute(){ S.opts.forEach(o=>{ o.lc=cellCut(o); o.zone=zoneFor(state.rank,o.lc); }); }
+  const roofOf=o=>COMPUTING.has(o.br)?0:1;
+
+  let state={prio:'balance',state:'TS',branches:null,dists:null,typ:'all',fee:0,coed:0,min:0,safeCap:150,
+             caste:'OC',gender:'Boys',round:'FINAL',rank:18500};
+  let view=[],hiddenSafe=0,lastMovedKey=null,removed=[],hist=[],hi=-1,restoring=false;
+  let premium=false; const FREE_CAP=45;
+
+  // ---------- Saarthi chat ----------
+  function bot(html,cls){const m=document.createElement('div');m.className='msg bot'+(cls?' '+cls:'');m.innerHTML=html;$('msgs').appendChild(m);bumpBadge();scroll();}
+  function usr(t){const m=document.createElement('div');m.className='msg user';m.textContent=t;$('msgs').appendChild(m);scroll();}
+  function scroll(){const e=$('msgs');e.scrollTop=e.scrollHeight;}
+  function bumpBadge(){const b=$('saarthiBadge');if(b)b.textContent=$('msgs').querySelectorAll('.msg.bot').length;}
+  function safety(list){const sf=list.filter(o=>o.zone==='safe');return{cols:new Set(sf.map(o=>o.cc)).size,regs:new Set(sf.map(o=>o.dist).filter(Boolean)).size};}
+
+  // ---------- candidate / refine controls ----------
+  function seg(id,cb){const el=$(id);if(!el)return;el.querySelectorAll('button').forEach(b=>b.onclick=()=>{el.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');cb(b.dataset.v);});}
+  function multi(popId,labelId,items,key,lab,allTxt,on,cols){const pop=$(popId);
+    const cks=items.map(it=>`<label class="ck"><input type="checkbox" value="${key(it)}" checked> ${lab(it)}</label>`).join('');
+    pop.innerHTML=(cols>1?`<div class="ckgrid" style="grid-template-columns:repeat(${cols},minmax(140px,1fr))">${cks}</div>`:cks)+`<div class="popbar"><button class="a">All</button><button class="d">Done</button></div>`;
+    if(cols>1) pop.classList.add('wide');
+    pop.querySelectorAll('input').forEach(c=>c.onchange=()=>{const s=[...pop.querySelectorAll('input:checked')].map(x=>x.value);on(s.length===items.length?null:s);$(labelId).textContent=s.length===items.length?allTxt:s.length+' selected';});
+    pop.querySelector('.a').onclick=()=>{pop.querySelectorAll('input').forEach(c=>c.checked=true);on(null);$(labelId).textContent=allTxt;};
+    pop.querySelector('.d').onclick=()=>pop.classList.remove('open');}
+  const GH=['HYD','RR','MDL','MED'];
+  function wireControls(){
+    $('caste').innerHTML=S.castes.map(c=>`<option ${c===state.caste?'selected':''}>${c}</option>`).join('');
+    $('pr-caste').innerHTML=S.castes.map(c=>`<option ${c===state.caste?'selected':''}>${c}</option>`).join('');
+    $('totalcount').textContent=fmt(S.total);
+    seg('gender',()=>{}); seg('seg',v=>{state.prio=v;apply();}); seg('cap',v=>{state.safeCap=+v;apply();});
+    seg('pr-state',v=>{}); seg('onb-gender',()=>{});
+    multi('pop-br','br-l',S.branches,b=>b,b=>`${b}`,'All branches',v=>{state.branches=v?new Set(v):null;apply();},3);
+    multi('pop-ds','ds-l',S.dists,d=>d[0],d=>d[1],'Anywhere',v=>{state.dists=v?new Set(v):null;apply();},2);
+    document.querySelectorAll('#pop-ds input').forEach(c=>c.checked=GH.includes(c.value));
+    state.dists=new Set(GH); $('ds-l').textContent='Hyderabad region';
+    document.querySelectorAll('.dd').forEach(dd=>dd.onclick=e=>{const p=$('pop-'+dd.dataset.pop);document.querySelectorAll('.pop').forEach(x=>{if(x!==p)x.classList.remove('open')});p.classList.toggle('open');e.stopPropagation();});
+    document.querySelectorAll('.pop').forEach(p=>p.onclick=e=>e.stopPropagation());
+    wrap.addEventListener('click',()=>document.querySelectorAll('.pop').forEach(p=>p.classList.remove('open')));
+    $('typ').onchange=e=>{state.typ=e.target.value;apply();};
+    $('fee').onchange=e=>{state.fee=+e.target.value;apply();};
+    document.querySelectorAll('.tog').forEach(t=>t.onclick=()=>{t.classList.toggle('on');state[t.dataset.tog]=t.classList.contains('on')?1:0;apply();});
+  }
+
+  // ---------- apply (filter + sort + cap) ----------
+  function apply(label){
+    let l=S.opts.filter(o=>(!state.branches||state.branches.has(o.br))&&(!state.dists||state.dists.has(o.dist))
+      &&(state.typ==='all'||o.typ===state.typ)&&(state.fee===0||(o.fee>0&&o.fee<=state.fee))
+      &&(!state.coed||o.coed)&&(!state.min||o.mn));
+    if(state.prio==='branch'){
+      const cr={}; l.forEach(o=>{const k=roofOf(o)+'|'+o.cc; if(cr[k]===undefined||o._mi<cr[k]) cr[k]=o._mi;});
+      const lead=o=>o.br==='CSE'?0:1;
+      l=l.slice().sort((a,b)=>roofOf(a)-roofOf(b)||cr[roofOf(a)+'|'+a.cc]-cr[roofOf(b)+'|'+b.cc]||lead(a)-lead(b)||a._mi-b._mi);
+    }
+    let kept=0; const capped=[]; const totalSafe=l.filter(o=>o.zone==='safe').length;
+    for(const o of l){ if(o.zone==='safe'){ if(kept<state.safeCap){capped.push(o);kept++;} } else capped.push(o); }
+    hiddenSafe=totalSafe-Math.min(state.safeCap,totalSafe);
+    view=capped; render();
+    const s=safety(view);
+    if(s.cols<3||s.regs<2) bot(`That filter left only <b>${s.cols} safe ${s.cols==1?'college':'colleges'}</b> in ${s.regs} area(s). Loosen it a bit so you can't end up with no seat.`,'warn');
+    else if(hiddenSafe>0) bot(`Showing your <b>${view.length}</b> best options. I trimmed <b>${hiddenSafe} extra safe colleges</b> off the tail — your safety net is still strong (${s.cols} safe across ${s.regs} areas). Tap "All" to see every one.`);
+    else bot(`Showing <b>${view.length}</b> options — safety net strong (${s.cols} safe across ${s.regs} areas).`);
+    commit(label||'changed filters');
+  }
+
+  // ---------- render ----------
+  const TIP='Deepest rank admitted in 2025 for your category — a guide, not a guarantee; cutoffs move ~±20%.';
+  function rowHTML(o,i){
+    const flags=[o.typ==='Govt'?'<span class="flag govt">Govt</span>':'',o.coed?'<span class="flag girls">Women</span>':'',o.mn?'<span class="flag min">Minority</span>':''].join('');
+    return `<span class="grip" aria-hidden="true"><svg width="11" height="14" viewBox="0 0 11 14"><circle cx="3" cy="3" r="1.2"/><circle cx="8" cy="3" r="1.2"/><circle cx="3" cy="7" r="1.2"/><circle cx="8" cy="7" r="1.2"/><circle cx="3" cy="11" r="1.2"/><circle cx="8" cy="11" r="1.2"/></svg></span><span class="pos">${i+1}</span>
+      <span class="cname">${o.nm}<span class="cflags">${flags}</span></span>
+      <span class="cbr" title="${brName(o)}">${o.br}</span><span class="ccode">${o.cc}</span>
+      <span class="clast" title="${o.lc==null?'No published cutoff yet for this seat':'2025 closing rank ~'+fmt(o.lc)+' — '+TIP}">${o.lc==null?'<span class="nd">— new —</span>':'~'+fmt(o.lc)}</span>
+      <span class="rm" data-i="${i}" title="Remove this option">✕</span>`;
+  }
+  function render(){
+    const t=$('track');t.innerHTML='';let movedEl=null;
+    const vis=premium?view:view.slice(0,FREE_CAP);
+    vis.forEach((o,i)=>{
+      const r=document.createElement('div');r.className='row z-'+o.zone;r.dataset.i=i;
+      if(o.cc+'|'+o.br===lastMovedKey){r.classList.add('just-moved');movedEl=r;}
+      r.innerHTML=rowHTML(o,i);t.appendChild(r);
+    });
+    t.querySelectorAll('.rm').forEach(x=>x.onclick=ev=>{ev.stopPropagation();removeRow(+x.dataset.i);});
+    if(!premium && view.length>FREE_CAP){
+      const band=document.createElement('div');band.className='lockband';
+      band.innerHTML=`${view.length-FREE_CAP} more options matched your rank — unlock your full ordered list <span class="up">Premium</span>`;
+      band.onclick=openPaywall; t.appendChild(band);
+      view.slice(FREE_CAP,FREE_CAP+4).forEach((o,j)=>{const r=document.createElement('div');r.className='row z-'+o.zone+' locked';r.innerHTML=rowHTML(o,FREE_CAP+j);t.appendChild(r);});
+      if(view.length>FREE_CAP+4){const more=document.createElement('div');more.className='lockmore';more.textContent=`…and ${view.length-FREE_CAP-4} more options in Premium`;t.appendChild(more);}
+    } else if(hiddenSafe>0){const m=document.createElement('div');m.className='showmore';
+      m.textContent=`Show ${hiddenSafe} more safe colleges (lower options you don't really need)`;
+      m.onclick=()=>{state.safeCap=99999;document.querySelectorAll('#cap button').forEach(b=>b.classList.toggle('on',b.dataset.v==='99999'));apply();};
+      t.appendChild(m);}
+    if(movedEl) movedEl.scrollIntoView({block:'nearest',behavior:'smooth'});
+    const s=safety(view);
+    let fh=(!premium && view.length>FREE_CAP)
+      ? `<span class="ok">${FREE_CAP} of ${view.length} shown</span><span class="mut">your guaranteed safe floor is in the full list — unlock Premium</span>`
+      : `<span class="ok">Seat guaranteed</span><span class="mut">${s.cols} safe colleges across ${s.regs} areas · ${view.length} shown</span>`;
+    if(removed.length) fh+=`<span class="rmchip" id="rmchip">Removed (${removed.length})</span>`;
+    fh+=`<button class="freeze" id="freezeBtn">Review &amp; freeze · download PDF</button>`;
+    $('foot').innerHTML=fh;
+    $('freezeBtn').onclick=freezePDF;
+    if(removed.length){
+      const tray=document.createElement('div');tray.className='removed-tray';tray.id='tray';
+      tray.innerHTML=`<div style="font-weight:800;color:var(--text-muted);padding:2px 6px 6px">Removed — tap + to add back</div>`+
+        removed.map(o=>`<div class="ri"><span>${o.nm.slice(0,28)} · ${brName(o)}</span><button data-k="${o.cc}|${o.br}">+ Add</button></div>`).join('');
+      $('foot').appendChild(tray);
+      $('rmchip').onclick=e=>{e.stopPropagation();tray.classList.toggle('open');};
+      tray.querySelectorAll('button').forEach(b=>b.onclick=()=>addBack(b.dataset.k));
+    }
+    dragwire();
+  }
+  function removeRow(i){const o=view[i];removed.push(o);view.splice(i,1);
+    const s=safety(view);
+    bot(`Removed <b>${o.nm.slice(0,26)} · ${brName(o)}</b>. <span class="undo" data-k="${o.cc}|${o.br}">↩ Add it back</span>`, s.cols<3?'warn':null);
+    if(s.cols<3) bot(`Careful — that left only ${s.cols} safe ${s.cols==1?'college':'colleges'}. Add one back so your seat stays guaranteed.`,'warn');
+    render();commit('removed '+o.nm.slice(0,20));}
+  function reinsert(o){const mi=o._mi;let pos=view.findIndex(x=>x._mi>mi);if(pos<0)pos=view.length;view.splice(pos,0,o);}
+  function addBack(key){const idx=removed.findIndex(o=>o.cc+'|'+o.br===key);if(idx<0)return;const o=removed.splice(idx,1)[0];reinsert(o);
+    lastMovedKey=o.cc+'|'+o.br;bot(`Added <b>${o.nm.slice(0,24)}</b> back to your list.`,'good');render();commit('added '+o.nm.slice(0,20));setTimeout(()=>lastMovedKey=null,1800);}
+
+  // ---------- pointer drag (mouse + touch, long-press, edge auto-scroll) ----------
+  let DG=null,longPress=null;
+  function dragwire(){
+    $('track').querySelectorAll('.row').forEach(row=>{
+      if(row.classList.contains('locked'))return;
+      row.addEventListener('pointerdown',e=>{
+        if(e.target.closest('.rm'))return;
+        const onGrip=e.target.closest('.grip');
+        if(onGrip||!e.isPrimary){startDrag(e,row);return;}
+        if(e.pointerType==='touch'){longPress=setTimeout(()=>startDrag(e,row),200);}
+      });
+    });
+    document.addEventListener('pointermove',onMove);
+    document.addEventListener('pointerup',onUp);
+    document.addEventListener('pointercancel',onUp);
+  }
+  function trackRows(){return [...$('track').querySelectorAll('.row')];}
+  function clearMarks(){document.querySelectorAll('.row.over,.row.over-bottom').forEach(x=>x.classList.remove('over','over-bottom'));}
+  function calcTo(y){for(const r of trackRows()){if(r.classList.contains('placeholder')||r.classList.contains('locked'))continue;const b=r.getBoundingClientRect();if(y<b.top+b.height/2)return +r.dataset.i;}return view.length>FREE_CAP&&!premium?FREE_CAP:view.length;}
+  function mark(to){clearMarks();const rows=trackRows().filter(r=>!r.classList.contains('placeholder')&&!r.classList.contains('locked'));
+    if(to>=(premium?view.length:Math.min(FREE_CAP,view.length))){const last=rows.pop();if(last)last.classList.add('over-bottom');}
+    else{const r=$('track').querySelector(`.row[data-i="${to}"]`);if(r)r.classList.add('over');}}
+  function startDrag(e,row){
+    if(DG)return; if(longPress){clearTimeout(longPress);longPress=null;}
+    const rect=row.getBoundingClientRect();
+    const clone=row.cloneNode(true);clone.className='drag-clone z-'+(view[+row.dataset.i]?view[+row.dataset.i].zone:'na');
+    clone.style.width=rect.width+'px';clone.style.left=rect.left+'px';clone.style.top=rect.top+'px';
+    wrap.appendChild(clone);
+    row.classList.add('placeholder');$('track').classList.add('dragging-active');
+    DG={from:+row.dataset.i,clone,offY:e.clientY-rect.top};mark(DG.from);
+    try{row.setPointerCapture(e.pointerId);}catch(_){}
+  }
+  function onMove(e){
+    if(longPress&&!DG){clearTimeout(longPress);longPress=null;}
+    if(!DG)return;e.preventDefault();
+    DG.clone.style.top=(e.clientY-DG.offY)+'px';mark(calcTo(e.clientY));
+    const tr=$('track'),tb=tr.getBoundingClientRect();
+    if(e.clientY<tb.top+40)tr.scrollTop-=10;else if(e.clientY>tb.bottom-40)tr.scrollTop+=10;
+  }
+  function onUp(e){
+    if(longPress){clearTimeout(longPress);longPress=null;}
+    if(!DG)return;
+    let to=calcTo(e.clientY);const from=DG.from;
+    DG.clone.remove();$('track').classList.remove('dragging-active');clearMarks();DG=null;
+    if(to===from||to===from+1){render();return;}
+    const orig=from;const it=view.splice(from,1)[0];if(from<to)to--;view.splice(to,0,it);
+    const better=view.slice(0,to).filter(o=>o.zone!=='safe').length;
+    if(to<orig && it.zone==='safe' && better>0)
+      bot(`You moved <b>${it.nm.slice(0,30)}</b> up. It's a <b>safe</b> one — you'd be given it first and never reach the ${better} better college${better>1?'s':''} above it. Want it that high?`,'warn');
+    else if(to===view.length-1) bot(`Moved <b>${it.nm.slice(0,26)}</b> to the very bottom (#${to+1}) — your last resort.`);
+    else bot(`Moved ${it.nm.slice(0,26)} to #${to+1}. Order saved.`);
+    lastMovedKey=it.cc+'|'+it.br;render();commit('moved '+it.nm.slice(0,20));setTimeout(()=>{lastMovedKey=null;},1800);
+  }
+
+  // ---------- freeze PDF ----------
+  function freezePDF(){
+    if(!premium){openPaywall();return;}
+    if(!(window.jspdf&&window.jspdf.jsPDF)){bot('The PDF library is still loading — give it a second and tap again.','warn');return;}
+    const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'portrait',unit:'pt',format:'a4'});
+    doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(15,118,110);
+    doc.text('beingWise — TS/AP EAMCET Web Options List',40,40);
+    doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(90,107,130);
+    doc.text(`Rank ${(+state.rank).toLocaleString('en-IN')} · ${state.caste} ${state.gender} · 2025 closing ranks · ${view.length} options in your order`,40,58);
+    const body=view.map((o,i)=>[i+1,o.cc,o.nm,o.br,brName(o),o.lc==null?'—':'~'+fmt(o.lc)]);
+    doc.autoTable({startY:72,head:[['#','Code','College','Br','Branch','2025 close']],body,
+      styles:{fontSize:8,cellPadding:3,overflow:'linebreak',lineColor:[220,225,235],lineWidth:0.5},
+      headStyles:{fillColor:[15,118,110],textColor:255,fontStyle:'bold'},alternateRowStyles:{fillColor:[245,248,252]},
+      columnStyles:{0:{cellWidth:26,halign:'right'},1:{cellWidth:56},2:{cellWidth:150},3:{cellWidth:42},4:{cellWidth:140},5:{cellWidth:62,halign:'right'}},margin:{left:40,right:40}});
+    const y=(doc.lastAutoTable&&doc.lastAutoTable.finalY)||72;
+    doc.setFontSize(8);doc.setTextColor(120,130,150);
+    doc.text('Practice list from beingWise. Enter this exact order yourself on the official TG/AP EAPCET portal. Not a guarantee.',40,Math.min(y+18,810));
+    doc.save(`beingWise_options_${state.caste}_${state.gender}.pdf`);
+    bot(`Downloaded your <b>${view.length}</b> options in exact order — code, college, branch and 2025 closing rank. Enter the same order on the official portal yourself.`,'good');
+  }
+
+  // ---------- undo / redo ----------
+  function snap(label){return{label,st:{prio:state.prio,typ:state.typ,fee:state.fee,coed:state.coed,min:state.min,safeCap:state.safeCap,
+      caste:state.caste,gender:state.gender,rank:state.rank,branches:state.branches?[...state.branches]:null,dists:state.dists?[...state.dists]:null},
+      view:view.slice(),removed:removed.slice()};}
+  function commit(label){if(restoring)return;hist=hist.slice(0,hi+1);hist.push(snap(label));hi=hist.length-1;if(hist.length>150){hist.shift();hi--;}updo();}
+  function goHist(idx){if(idx<0||idx>=hist.length)return;restoring=true;const s=hist[idx];hi=idx;
+    Object.assign(state,{prio:s.st.prio,typ:s.st.typ,fee:s.st.fee,coed:s.st.coed,min:s.st.min,safeCap:s.st.safeCap,caste:s.st.caste,gender:s.st.gender,rank:s.st.rank,
+      branches:s.st.branches?new Set(s.st.branches):null,dists:s.st.dists?new Set(s.st.dists):null});
+    view=s.view.slice();removed=s.removed.slice();recompute();syncControls();render();restoring=false;updo();}
+  function undo(){if(hi<=0)return;const lbl=hist[hi].label;goHist(hi-1);bot(`Undid: <b>${lbl}</b>.`);}
+  function redo(){if(hi>=hist.length-1)return;goHist(hi+1);bot(`Redid: <b>${hist[hi].label}</b>.`);}
+  function resetAll(){if(hi<=0)return;goHist(0);bot(`Reset everything back to your starting list.`,'good');}
+  function syncControls(){
+    document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===state.prio));
+    document.querySelectorAll('#cap button').forEach(b=>b.classList.toggle('on',+b.dataset.v===state.safeCap));
+    document.querySelectorAll('.tog').forEach(t=>t.classList.toggle('on',!!state[t.dataset.tog]));
+    $('typ').value=state.typ;$('fee').value=String(state.fee);$('rank').value=state.rank;
+    if([...$('caste').options].some(o=>o.value===state.caste))$('caste').value=state.caste;
+    document.querySelectorAll('#gender button').forEach(b=>b.classList.toggle('on',b.dataset.v===state.gender));
+  }
+  function updo(){const u=$('ubtn'),r=$('rbtn'),rs=$('resetbtn');if(u)u.disabled=hi<=0;if(r)r.disabled=hi>=hist.length-1;if(rs)rs.disabled=hi<=0;}
+
+  // ---------- predictor (step 1) ----------
+  function predRun(){
+    state.rank=+$('pr-rank').value||state.rank;
+    state.caste=$('pr-caste').value;
+    state.state=document.querySelector('#pr-state button.on').dataset.v;
+    const region=document.querySelector('#pr-region .chip.on').dataset.v;
+    state.dists=region==='hyd'?new Set(GH):null;
+    return loadState(state.state).then(recs=>{
+      S=buildSession(recs); wireControls(); recompute();
+      const pool=S.opts.filter(o=>!state.dists||state.dists.has(o.dist));
+      const nSafe=pool.filter(o=>o.zone==='safe').length,nMod=pool.filter(o=>o.zone==='moderate').length,nDream=pool.filter(o=>o.zone==='dream').length;
+      $('pr-n-safe').textContent=nSafe;$('pr-n-mod').textContent=nMod;$('pr-n-dream').textContent=nDream;
+      $('pr-headline').innerHTML=`At rank <b>${state.rank.toLocaleString('en-IN')}</b> · ${state.caste} · ${region==='hyd'?'Hyderabad region':'all '+(state.state==='AP'?'AP':'Telangana')} — <b>${nSafe+nMod+nDream}</b> options are within reach.`;
+      const seen=new Set(),names=[];
+      for(const o of pool){if(o.zone==='safe'&&!seen.has(o.cc)){seen.add(o.cc);names.push(o.nm);if(names.length===3)break;}}
+      const safeCols=new Set(pool.filter(o=>o.zone==='safe').map(o=>o.cc)).size;
+      const tz=$('pr-teaser');
+      if(names.length) tz.innerHTML=`<div class="ti">A few of your safe colleges</div>`+names.map(n=>`<div class="nm"><span class="sw" style="background:var(--zone-safe)"></span>${n.slice(0,40)}</div>`).join('')+(safeCols>3?`<div class="more">+ ${safeCols-3} more safe colleges — we order every one for you</div>`:'');
+      else tz.innerHTML=`<div class="ti">Heads up</div><div class="nm">No clearly-safe colleges at this rank in this region — widen to All, or we'll find your safest realistic floor.</div>`;
+      $('predictor').classList.add('done');
+    });
+  }
+
+  // ---------- step transitions ----------
+  function regionLabel(){return (state.dists&&[...state.dists].sort().join()===[...GH].sort().join())?'Hyderabad region':(state.dists?[...state.dists].length+' districts':'All Telangana');}
+  function toOnboarding(){
+    $('onb-summary').innerHTML=`<span>Rank <b>${state.rank.toLocaleString('en-IN')}</b> · ${state.caste} · ${regionLabel()}</span><span class="edit" id="onb-edit">edit</span>`;
+    $('onb-edit').onclick=()=>{wrap.classList.remove('onboarding');wrap.classList.add('predicting');};
+    wrap.classList.remove('predicting');wrap.classList.add('onboarding');
+  }
+  function buildList(){
+    state.gender=document.querySelector('#onb-gender button.on').dataset.v;
+    state.prio=document.querySelector('#onb-lean .chip.on').dataset.v;
+    wrap.classList.remove('onboarding','predicting');
+    syncControls();recompute();apply('built from your answers');
+    if(isMobile())bot(`Tap the Saarthi bar at the bottom anytime — I'll flag anything risky as you drag.`);
+    bot(`Built your list for <b>rank ${state.rank.toLocaleString('en-IN')} · ${state.caste} ${state.gender}</b>. You're exploring your <b>45 strongest options</b> free — drag, reorder, remove. Unlock the full ordered list anytime.`,'good');
+  }
+
+  // ---------- candidate update ----------
+  function candUpdate(){
+    state.rank=+$('rank').value||state.rank;state.caste=$('caste').value;state.gender=document.querySelector('#gender button.on').dataset.v;
+    recompute();apply('updated rank/category');
+    bot(`Updated to <b>rank ${state.rank.toLocaleString('en-IN')} · ${state.caste} · ${state.gender}</b>. Cutoffs and colours now reflect your category — the order stays the universal preference spine.`,'good');
+  }
+
+  // ---------- unlock funnel: phone -> OTP -> ₹799/₹3499 -> Razorpay -> premium ----------
+  let phone='';
+  function openPaywall(){$('paywall').classList.add('open');stepPhone();}
+  function closePaywall(){$('paywall').classList.remove('open');}
+  function setSheet(html){$('pwBody').innerHTML=html;}
+  function merr(msg){const e=$('paywall').querySelector('.merr');if(e){e.textContent=msg;e.classList.add('show');}}
+  function stepPhone(){
+    setSheet(`<h2>Unlock your full ordered list</h2><p>You're playing with your <b>45 strongest options</b>. Unlock every reachable college, your guaranteed safe floor, the official codes and the freeze-ready PDF. Verify your number to continue.</p>
+      <label for="pw-ph">Mobile number</label><input class="inp" id="pw-ph" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit number">
+      <button class="mbtn" id="pw-phBtn" type="button">Send OTP</button><div class="merr"></div>
+      <p class="mtrust">Paid by you, never by colleges. Zero spam. You always press freeze yourself.</p>`);
+    $('pw-ph').focus();
+    $('pw-phBtn').onclick=()=>{const p=($('pw-ph').value||'').replace(/\D/g,'');if(!/^[6-9]\d{9}$/.test(p)){merr('Enter a valid 10-digit mobile number.');return;}
+      phone=p;const b=$('pw-phBtn');b.disabled=true;b.textContent='Sending…';
+      fetch('/api/otp/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:p})}).then(r=>r.json())
+        .then(d=>{if(d.ok)stepOtp(d.test);else{b.disabled=false;b.textContent='Send OTP';merr('Could not send OTP. Try again.');}})
+        .catch(()=>{b.disabled=false;b.textContent='Send OTP';merr('Network error — try again.');});};
+  }
+  function stepOtp(isTest){
+    setSheet(`<h2>Enter the 6-digit code</h2><p>Sent to <b>${phone}</b>. <button class="mlink" id="pw-edit" type="button" style="margin:0">change number</button></p>
+      <label for="pw-otp">OTP</label><input class="inp otp" id="pw-otp" type="tel" inputmode="numeric" maxlength="6" placeholder="••••••">
+      <button class="mbtn" id="pw-otpBtn" type="button">Verify</button><div class="merr"></div>
+      ${isTest?'<p class="mhint">Test mode — no SMS provider wired yet. Use code <b>123456</b>.</p>':''}
+      <button class="mlink" id="pw-resend" type="button">Resend code</button>`);
+    $('pw-otp').focus();$('pw-edit').onclick=stepPhone;
+    $('pw-resend').onclick=()=>{fetch('/api/otp/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone})});merr('Code re-sent.');};
+    $('pw-otpBtn').onclick=()=>{const c=($('pw-otp').value||'').replace(/\D/g,'');if(c.length!==6){merr('Enter the 6-digit code.');return;}
+      const b=$('pw-otpBtn');b.disabled=true;b.textContent='Verifying…';
+      fetch('/api/otp/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,code:c})}).then(r=>r.json().then(d=>r.ok&&d.ok))
+        .then(ok=>{if(ok)stepPricing();else{b.disabled=false;b.textContent='Verify';merr('That code is not right. Try again or resend.');}})
+        .catch(()=>{b.disabled=false;b.textContent='Verify';merr('Could not verify — try again.');});};
+  }
+  function stepPricing(){
+    setSheet(`<h2>Your full plan is ready</h2><p>Unlock the complete ordered list — every reachable college, your guaranteed safe floor, the official codes and the 1-click fill.</p>
+      <button class="tier best" type="button" data-product="plan"><div class="ti"><div class="tn">Your plan + Copilot</div><div class="td">Full ordered list, every code, freeze-ready PDF, Saarthi through each mock round.</div></div><div class="tp">${PLAN}</div></button>
+      <button class="tier" type="button" data-product="doneForYou"><div class="ti"><div class="tn">Done for you</div><div class="td">A counsellor learns you and enters the options. You review &amp; freeze.</div></div><div class="tp">${DFY}</div></button>
+      <div class="merr"></div><p class="mtrust">TEST mode payment · web options freeze on Jul 1 — lock your order in time.</p>`);
+    $('paywall').querySelectorAll('[data-product]').forEach(b=>b.onclick=()=>startCheckout(b.dataset.product,b));
+  }
+  function startCheckout(product,btn){
+    if(!window.Razorpay){merr('Payment is not available right now — retry in a moment.');return;}
+    btn.style.opacity=.6;btn.disabled=true;
+    fetch('/api/payments/create-order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({product})}).then(r=>r.json())
+      .then(data=>{if(!data.orderId)throw new Error(data.error||'order failed');
+        const rzp=new window.Razorpay({key:data.keyId,order_id:data.orderId,amount:data.amount,currency:data.currency,
+          name:'beingWise',description:product==='doneForYou'?'Done for you':'Your plan + Copilot',prefill:{contact:phone},theme:{color:'#0f766e'},
+          handler:resp=>finishCheckout(resp,product),modal:{ondismiss:()=>{btn.style.opacity=1;btn.disabled=false;}}});
+        rzp.on('payment.failed',()=>{btn.style.opacity=1;btn.disabled=false;merr('Payment failed or was cancelled. Try again.');});
+        rzp.open();
+      }).catch(e=>{btn.style.opacity=1;btn.disabled=false;merr((e&&e.message&&e.message.indexOf('configured')>=0)?'Payments are not switched on yet — add Razorpay TEST keys.':"Couldn't start payment — try again.");});
+  }
+  function finishCheckout(resp,product){
+    fetch('/api/payments/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({razorpay_order_id:resp.razorpay_order_id,razorpay_payment_id:resp.razorpay_payment_id,razorpay_signature:resp.razorpay_signature})})
+      .then(r=>r.json().then(d=>r.ok&&d.ok)).then(ok=>{
+        if(ok){premium=true;setSheet(`<div class="paid-ic" aria-hidden="true">✓</div><h2 style="text-align:center">You're in — full list unlocked</h2><p style="text-align:center">Your complete ordered list is open. Drag, reorder, remove anything, and download the freeze-ready PDF.</p><button class="mbtn" id="pw-done" type="button">See my full list →</button>`);
+          $('pw-done').onclick=()=>{closePaywall();apply('unlocked premium');};
+        } else merr("We couldn't confirm your payment. If you were charged, email hello@beingwise.in.");
+      }).catch(()=>merr("We couldn't confirm your payment just now. If you were charged, email hello@beingwise.in."));
+  }
+
+  // ---------- Saarthi Q&A (light) ----------
+  function botTyping(cb){const m=document.createElement('div');m.className='msg bot typing';m.innerHTML='<span></span><span></span><span></span>';$('msgs').appendChild(m);scroll();setTimeout(()=>{m.remove();cb();},600);}
+  function ask(q){q=(q||'').trim();if(!q)return;usr(q);$('ci').value='';const t=q.toLowerCase();let a;
+    if(/placement|job|package/.test(t))a="Placement data isn't in this preview yet. For now the order already reflects how hard students compete for each seat.";
+    else if(/fee|cost|reimburs/.test(t))a="Use the Fee filter up top to cap it. Government colleges show a Govt badge and are reimbursement-eligible.";
+    else if(/safe|guarantee|seat/.test(t))a="You're guaranteed a seat — keep at least 3 green (safe) colleges across 2+ districts at the bottom and you can't walk away empty.";
+    else if(/dream|top|why|order/.test(t))a="Dreams on top cost you nothing — if you miss them you just fall to the next. The order is your real preference: best on top, safe floor at the bottom.";
+    else a="Quick rule: dreams on top, keep your green safety net, and never bury a better college under a safe one.";
+    botTyping(()=>bot(a));}
+
+  // ---------- wiring ----------
+  function wireOnce(){
+    $('pr-caste').innerHTML=CASTES.map(c=>`<option>${c}</option>`).join('');   // populate before any data load
+    (function(id){const w=$(id);w.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{w.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');});})('pr-region');
+    seg('pr-state',()=>{});
+    (function(id){const w=$(id);w.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{w.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');});})('onb-lean');
+    seg('onb-gender',()=>{});
+    $('pr-go').onclick=()=>predRun();
+    $('pr-edit').onclick=()=>$('predictor').classList.remove('done');
+    $('pr-build').onclick=toOnboarding;
+    $('onb-go').onclick=buildList;
+    $('goCand').onclick=candUpdate;
+    $('ubtn').onclick=undo;$('rbtn').onclick=redo;$('resetbtn').onclick=resetAll;
+    document.addEventListener('keydown',e=>{if(!(e.metaKey||e.ctrlKey))return;const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();undo();}else if((k==='z'&&e.shiftKey)||k==='y'){e.preventDefault();redo();}});
+    $('cf').onsubmit=e=>{e.preventDefault();ask($('ci').value);};
+    document.querySelectorAll('#quick button').forEach(b=>b.onclick=()=>ask(b.textContent));
+    $('msgs').onclick=e=>{const u=e.target.closest('.undo');if(u)addBack(u.dataset.k);};
+    $('pwX').onclick=closePaywall;$('paywall').onclick=e=>{if(e.target===$('paywall'))closePaywall();};
+    $('saarthiPeek').onclick=()=>$('rail').classList.toggle('open');
+    bot(`Hi, I'm <b>Saarthi</b> — your web-options guide. I've ranked every option for you, best on top. <b>Green</b> = you'll get it, <b>red</b> = a dream. Drag to reorder, ✕ to remove, and undo anything (⌘Z). I focused on the <b>Hyderabad region</b>; open <b>District</b> and tap <b>All</b> for every district.`,'good');
+  }
+  wireOnce();
+
+  // ---------- landing deep-link: /app?rank=&state=&cat= ----------
+  (function(){const q=new URLSearchParams(location.search);const rk=parseInt(q.get('rank'),10);
+    const st=q.get('state')==='AP'?'AP':'TS';const cat=q.get('cat');
+    document.querySelectorAll('#pr-state button').forEach(b=>b.classList.toggle('on',b.dataset.v===st));
+    if(rk&&rk>=1){
+      $('pr-rank').value=rk;state.rank=rk;state.state=st;
+      // prefill category (cat may be a code like BC_B → map to display BC-B); set the SELECT so predRun reads it
+      if(cat){const ci=CATCODES.indexOf(cat);const disp=ci>=0?CASTES[ci]:(CASTES.includes(cat)?cat:null);
+        if(disp){state.caste=disp;const sel=$('pr-caste');if([...sel.options].some(o=>o.value===disp))sel.value=disp;}}
+      // rank + category present → run predictor and skip straight to results
+      predRun().then(()=>{ if(cat) toOnboarding(); });
+    }
+  })();
+  })();
+  </script>
+</BaseLayout>
