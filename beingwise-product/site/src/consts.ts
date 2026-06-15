@@ -2,11 +2,11 @@
 
 export const SITE = {
   url: 'https://www.beingwise.in',          // EDIT: real production domain
-  name: 'BeingWise',
-  legalName: 'BeingWise',
+  name: 'beingWise',
+  legalName: 'beingWise',
   tagline: 'From your rank to the right seat.',
   description:
-    'BeingWise builds the exact ordered web-options list you should freeze for TS EAMCET, AP EAPCET and JoSAA — a free rank check plus a Decision Copilot that flags every mistake before you lock. Paid by you, never by colleges; no spam, no guaranteed-seat lies.',
+    'beingWise builds the exact ordered web-options list you should freeze for TS EAMCET, AP EAPCET and JoSAA — a free rank check plus a Decision Copilot that flags every mistake before you lock. Paid by you, never by colleges; no spam, no guaranteed-seat lies.',
   defaultOgImage: '/og-default.png',
   twitter: '@beingwise',
   locale: 'en_IN',
@@ -24,7 +24,7 @@ export const LINKS = {
 // Displayed CTA prices (new self-serve product model).
 export const PRICES = {
   plan: '₹799',          // Your plan + Copilot (do-it-yourself, guided)
-  doneForYou: '₹3,999',  // We enter the options for you; you review & freeze
+  doneForYou: '₹3,499',  // We enter the options for you; you review & freeze
 };
 
 // Entity- and tool-first (like Careers360/Shiksha) — NOT a content-type dump.
@@ -35,6 +35,8 @@ export const NAV = [
     label: 'Free Tools',
     href: '/tools',
     children: [
+      { label: 'TS EAMCET Copilot — your shape', href: '/app', tag: 'New' },
+      { label: 'TS EAMCET Colleges & Cutoffs', href: '/ts/colleges', tag: 'Cutoffs' },
       { label: 'JoSAA College Predictor', href: '/predictor', tag: 'Predictor' },
       { label: 'TG EAPCET Predictor', href: '/tools/tg-eapcet-predictor', tag: 'Predictor' },
       { label: 'TG ECET Predictor', href: '/tools/tg-ecet-predictor', tag: 'Predictor' },
@@ -49,6 +51,7 @@ export const NAV = [
     label: 'AP Tools',
     href: '/tools/ap',
     children: [
+      { label: 'AP EAPCET Colleges & Cutoffs', href: '/ap/colleges', tag: 'Cutoffs' },
       { label: 'AP EAPCET Predictor', href: '/tools/ap-eapcet-predictor', tag: 'Predictor' },
       { label: 'AP EAPCET Allotments', href: '/tools/ap-eapcet-allotments', tag: 'Allotments' },
       { label: 'AP Top B.Tech Colleges', href: '/tools/ap-engineering-colleges', tag: 'Rankings' },
